@@ -1,0 +1,110 @@
+{
+  "entities": {
+    "UserBrowserSettings": {
+      "title": "UserBrowserSettings",
+      "description": "Synced browser preferences, privacy, and search engine settings for a signed-in user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Optional user display name." },
+        "defaultSearchEngine": { "type": "string", "enum": ["GOOGLE", "DUCKDUCKGO", "BING", "BRAVE", "ECOSIA"] },
+        "homepageUrl": { "type": "string", "description": "Default homepage URL or NEXTA home token." },
+        "themeMode": { "type": "string", "enum": ["DARK", "LIGHT", "SYSTEM"] },
+        "textZoomPercent": { "type": "integer", "description": "WebView text zoom percentage from 50 to 200." },
+        "javascriptEnabled": { "type": "boolean" },
+        "blockPopups": { "type": "boolean" },
+        "safeBrowsingEnabled": { "type": "boolean" },
+        "doNotTrack": { "type": "boolean" },
+        "downloadAskLocation": { "type": "boolean" },
+        "notificationsEnabled": { "type": "boolean" },
+        "preferredLanguage": { "type": "string", "description": "Default target language for webpage translation." },
+        "adBlockerEnabled": { "type": "boolean", "description": "Whether the built-in WebView third-party ad and tracker blocker is enabled." },
+        "nextaAdsEnabled": { "type": "boolean", "description": "Whether NEXTA browser-owned AdMob advertisements are enabled." },
+        "adIntervalMinutes": { "type": "integer", "description": "Optional timed interval in minutes (0, 5, or 10) for NEXTA browser-owned interstitial ads." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "userId",
+        "defaultSearchEngine",
+        "homepageUrl",
+        "themeMode",
+        "textZoomPercent",
+        "javascriptEnabled",
+        "blockPopups",
+        "safeBrowsingEnabled",
+        "doNotTrack",
+        "downloadAskLocation",
+        "notificationsEnabled",
+        "preferredLanguage",
+        "adBlockerEnabled",
+        "nextaAdsEnabled",
+        "adIntervalMinutes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "A saved browser bookmark organized into a folder.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "url": { "type": "string" },
+        "folder": { "type": "string" },
+        "faviconLetter": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "url", "folder", "faviconLetter", "createdAt", "updatedAt"]
+    },
+    "HistoryEntry": {
+      "title": "HistoryEntry",
+      "description": "A non-incognito visited webpage history record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "url": { "type": "string" },
+        "visitCount": { "type": "integer" },
+        "visitedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "url", "visitCount", "visitedAt", "createdAt", "updatedAt"]
+    },
+    "HomeShortcut": {
+      "title": "HomeShortcut",
+      "description": "A user-pinned website shortcut on the NEXTA Home screen.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "url": { "type": "string" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "url", "sortOrder", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserBrowserSettings" },
+      "description": "Synced browser preferences for the authenticated user."
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/Bookmark" },
+      "description": "Bookmarks owned by the authenticated user."
+    },
+    "/users/{userId}/history/{historyId}": {
+      "schema": { "$ref": "#/entities/HistoryEntry" },
+      "description": "Browsing history entries owned by the authenticated user."
+    },
+    "/users/{userId}/shortcuts/{shortcutId}": {
+      "schema": { "$ref": "#/entities/HomeShortcut" },
+      "description": "Pinned website shortcuts owned by the authenticated user."
+    }
+  }
+}

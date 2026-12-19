@@ -1,0 +1,6 @@
+{
+  "name": "NEXTA Browser",
+  "description": "A full-featured Android mobile web browser with tabbed browsing, incognito mode, bookmarks, history, downloads, reading mode, translation, and AI Mode.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

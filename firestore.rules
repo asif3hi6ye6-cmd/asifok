@@ -1,0 +1,232 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
+             data.defaultSearchEngine in ['GOOGLE', 'DUCKDUCKGO', 'BING', 'BRAVE', 'ECOSIA'] &&
+             data.homepageUrl is string &&
+             data.homepageUrl.size() <= 500 &&
+             data.themeMode in ['DARK', 'LIGHT', 'SYSTEM'] &&
+             data.textZoomPercent is int &&
+             data.textZoomPercent >= 50 &&
+             data.textZoomPercent <= 200 &&
+             data.javascriptEnabled is bool &&
+             data.blockPopups is bool &&
+             data.safeBrowsingEnabled is bool &&
+             data.doNotTrack is bool &&
+             data.downloadAskLocation is bool &&
+             data.notificationsEnabled is bool &&
+             data.preferredLanguage is string &&
+             data.preferredLanguage.size() >= 2 &&
+             data.preferredLanguage.size() <= 40 &&
+             (!('adBlockerEnabled' in data) || data.adBlockerEnabled is bool) &&
+             (!('nextaAdsEnabled' in data) || data.nextaAdsEnabled is bool) &&
+             (!('adIntervalMinutes' in data) || (data.adIntervalMinutes is int && data.adIntervalMinutes in [0, 5, 10])) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBookmark(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 300 &&
+             data.url is string &&
+             data.url.size() >= 1 &&
+             data.url.size() <= 2048 &&
+             data.folder is string &&
+             data.folder.size() >= 1 &&
+             data.folder.size() <= 80 &&
+             data.faviconLetter is string &&
+             data.faviconLetter.size() <= 4 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidHistoryEntry(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 300 &&
+             data.url is string &&
+             data.url.size() >= 1 &&
+             data.url.size() <= 2048 &&
+             data.visitCount is int &&
+             data.visitCount >= 1 &&
+             data.visitCount <= 1000000 &&
+             isValidTimestamp(data.visitedAt) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidShortcut(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 80 &&
+             data.url is string &&
+             data.url.size() >= 1 &&
+             data.url.size() <= 2048 &&
+             data.sortOrder is int &&
+             data.sortOrder >= 0 &&
+             data.sortOrder <= 1000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'defaultSearchEngine', 'homepageUrl', 'themeMode',
+                         'textZoomPercent', 'javascriptEnabled', 'blockPopups',
+                         'safeBrowsingEnabled', 'doNotTrack', 'downloadAskLocation',
+                         'notificationsEnabled', 'preferredLanguage', 'adBlockerEnabled',
+                         'nextaAdsEnabled', 'adIntervalMinutes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'defaultSearchEngine', 'homepageUrl', 'themeMode',
+                         'textZoomPercent', 'javascriptEnabled', 'blockPopups',
+                         'safeBrowsingEnabled', 'doNotTrack', 'downloadAskLocation',
+                         'notificationsEnabled', 'preferredLanguage', 'adBlockerEnabled',
+                         'nextaAdsEnabled', 'adIntervalMinutes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserSettings(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserSettings(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'defaultSearchEngine', 'homepageUrl', 'themeMode',
+                         'textZoomPercent', 'javascriptEnabled', 'blockPopups',
+                         'safeBrowsingEnabled', 'doNotTrack', 'downloadAskLocation',
+                         'notificationsEnabled', 'preferredLanguage', 'adBlockerEnabled',
+                         'nextaAdsEnabled', 'adIntervalMinutes', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /bookmarks/{bookmarkId} {
+        allow get: if isOwner(userId) && isValidId(bookmarkId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(bookmarkId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'url', 'folder', 'faviconLetter', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'url', 'folder', 'faviconLetter', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidBookmark(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(bookmarkId) &&
+                         isValidBookmark(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'url', 'folder', 'faviconLetter', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(bookmarkId);
+      }
+
+      match /history/{historyId} {
+        allow get: if isOwner(userId) && isValidId(historyId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(historyId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'url', 'visitCount', 'visitedAt', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'url', 'visitCount', 'visitedAt', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidHistoryEntry(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(historyId) &&
+                         isValidHistoryEntry(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'url', 'visitCount', 'visitedAt', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(historyId);
+      }
+
+      match /shortcuts/{shortcutId} {
+        allow get: if isOwner(userId) && isValidId(shortcutId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(shortcutId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'url', 'sortOrder', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'url', 'sortOrder', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidShortcut(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(shortcutId) &&
+                         isValidShortcut(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'url', 'sortOrder', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(shortcutId);
+      }
+    }
+  }
+}
